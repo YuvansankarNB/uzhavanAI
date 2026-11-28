@@ -1448,21 +1448,19 @@ If the question is in English, reply in English.`;
     };
   },
 
-  // Market commodity prices
-  async getMarketPrices(crop = '') {
+  // Market commodity prices (Agmarknet / TNAMB backend with resilient fallback)
+  async getMarketPrices(crop = '', refresh = false) {
     try {
+      const params = {};
+      if (crop) params.crop = crop;
+      if (refresh) params.refresh = true;
       const res = await axios.get(`${API_BASE}/market/prices`, {
-        params: { crop },
-        timeout: 4000
+        params,
+        timeout: 6000
       });
       if (res.data) return res.data;
     } catch (e) {}
-    return {
-      "Rice (Paddy)": { modal_price: "₹2,380/Q", min_price: "₹2,150", max_price: "₹2,540", market: "Tenkasi APMC", trend: "Stable" },
-      "Coconut": { modal_price: "₹28,500/1000 nuts", min_price: "₹26,000", max_price: "₹31,000", market: "Sivagiri Regulated", trend: "Upward" },
-      "Maize": { modal_price: "₹2,150/Q", min_price: "₹1,980", max_price: "₹2,280", market: "Tirunelveli Market", trend: "Stable" },
-      "Cotton": { modal_price: "₹7,200/Q", min_price: "₹6,800", max_price: "₹7,550", market: "Rajapalayam Market", trend: "Upward" }
-    };
+    return null;
   },
 
   // Micro-climate weather

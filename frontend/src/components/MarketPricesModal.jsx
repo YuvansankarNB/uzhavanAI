@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react';
-import { X, TrendingUp, ArrowUpRight, ShieldCheck, MapPin, ExternalLink, Calendar, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { X, TrendingUp, ArrowUpRight, ShieldCheck, MapPin, ExternalLink, RefreshCw } from 'lucide-react';
 import { tCrop } from '../utils/translations';
+import { api } from '../services/api';
 
 // Baseline Authoritative Mandi Auction & MSP Benchmarks (Govt of India / TN Agr Marketing Board)
 const BASE_MANDI_DATA = [
@@ -73,7 +74,28 @@ const BASE_MANDI_DATA = [
 ];
 
 export default function MarketPricesModal({ isOpen, onClose, lang = 'en' }) {
-  if (!isOpen) return null;
+  const [backendData, setBackendData] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const fetchLivePrices = async (forceRefresh = false) => {
+    setIsLoading(true);
+    try {
+      const data = await api.getMarketPrices('', forceRefresh);
+      if (data && Array.isArray(data.commodities) && data.commodities.length > 0) {
+        setBackendData(data);
+      }
+    } catch {
+      // Keep baseline fallback on error
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchLivePrices(false);
+    }
+  }, [isOpen]);
 
   // Format today's date
   const todayFormatted = new Date().toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', {
@@ -82,13 +104,12 @@ export default function MarketPricesModal({ isOpen, onClose, lang = 'en' }) {
     year: 'numeric'
   });
 
-  // Daily dynamic price variation generator (tied to calendar day seed for consistent daily fluctuation)
-  const mandiList = useMemo(() => {
+  // Fallback daily dynamic price variation generator (used when backend is unreachable)
+  const fallbackMandiList = useMemo(() => {
     const today = new Date();
     const daySeed = (today.getFullYear() * 372 + (today.getMonth() + 1) * 31 + today.getDate()) % 100;
     
     return BASE_MANDI_DATA.map((item, idx) => {
-      // Deterministic slight day-to-day market jitter (within +/- 1.5% of real APMC bounds)
       const jitterFactor = ((daySeed + idx * 17) % 7 - 3) * 0.005; 
       const dynamicModal = Math.round(item.baseModal * (1 + jitterFactor));
       const dynamicMin = Math.round(item.min * (1 + jitterFactor * 0.5));
@@ -101,6 +122,22 @@ export default function MarketPricesModal({ isOpen, onClose, lang = 'en' }) {
       };
     });
   }, []);
+
+  if (!isOpen) return null;
+
+  const mandiList = backendData?.commodities
+    ? backendData.commodities.map((c) => ({
+        crop: c.crop,
+        variety: c.variety,
+        market: c.market,
+        modalPriceFormatted: c.modal_price,
+        minMaxFormatted: c.daily_range || `${c.min_price} – ${c.max_price}`,
+        msp: c.msp,
+        trend: c.trend
+      }))
+    : fallbackMandiList;
+
+  const isLiveAgmarknet = Boolean(backendData?.is_live);
 
   return (
     <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
@@ -119,7 +156,9 @@ export default function MarketPricesModal({ isOpen, onClose, lang = 'en' }) {
                 </h3>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/30 text-emerald-200 text-[10px] font-semibold">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
-                  {lang === 'ta' ? 'இன்றைய நேரலை' : 'Daily Live'}
+                  {isLiveAgmarknet
+                    ? (lang === 'ta' ? 'Agmarknet நேரலை' : 'Agmarknet Live')
+                    : (lang === 'ta' ? 'இன்றைய நேரலை' : 'Daily Live')}
                 </span>
               </div>
               <p className="text-xs text-emerald-200 flex items-center gap-2 mt-0.5">
@@ -129,12 +168,22 @@ export default function MarketPricesModal({ isOpen, onClose, lang = 'en' }) {
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer text-white"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => fetchLivePrices(true)}
+              disabled={isLoading}
+              className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer text-white disabled:opacity-50"
+              title={lang === 'ta' ? 'விலைகளைப் புதுப்பிக்கவும்' : 'Refresh prices'}
+            >
+              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              onClick={onClose}
+              className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Content Table */}

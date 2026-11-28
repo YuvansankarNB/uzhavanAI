@@ -17,6 +17,7 @@ from app.agents.image_agent import image_agent
 from app.agents.model_router import model_router
 from app.services.aws_service import aws_service
 from app.services.weather_service import weather_service
+from app.services.market_service import market_service
 from app.rag.knowledge_base import rag_engine
 from app.agents.chat_agent import chat_agent
 
@@ -107,10 +108,13 @@ def get_parcel(survey_number: str):
     return parcel
 
 @app.get("/api/market/prices")
-def get_market_prices(crop: Optional[str] = None):
+def get_market_prices(crop: Optional[str] = None, refresh: bool = Query(default=False)):
     if crop:
+        live_crop = market_service.get_crop_price(crop)
+        if live_crop:
+            return live_crop
         return rag_engine.get_market_price(crop)
-    return rag_engine.market_data
+    return market_service.get_all_prices(force_refresh=refresh)
 
 @app.get("/api/weather/parcel/{survey_number}")
 def get_parcel_weather(survey_number: str):
