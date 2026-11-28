@@ -1456,7 +1456,7 @@ If the question is in English, reply in English.`;
       if (refresh) params.refresh = true;
       const res = await axios.get(`${API_BASE}/market/prices`, {
         params,
-        timeout: 6000
+        timeout: 15000
       });
       if (res.data) return res.data;
     } catch (e) {}

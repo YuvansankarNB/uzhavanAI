@@ -131,10 +131,10 @@ class MarketService:
             "api-key": api_key,
             "format": "json",
             "filters[state]": "Tamil Nadu",
-            "limit": 500,
+            "limit": 150,
         }
         try:
-            resp = requests.get(url, params=params, timeout=6.0)
+            resp = requests.get(url, params=params, timeout=15.0)
             resp.raise_for_status()
             data = resp.json()
             return data.get("records", []) or []
